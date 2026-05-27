@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>벙커 공급 비용 정산</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabulator/6.2.1/css/tabulator.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'맑은 고딕','Malgun Gothic',sans-serif;font-size:12px;background:#c8cdd6;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+/* ---- Header ---- */
+.hdr{background:linear-gradient(90deg,#17468a,#2c6dc8);color:#fff;padding:6px 14px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.hdr-sub{margin-left:auto;font-size:10px;font-weight:400;opacity:.7}
+
+/* ---- Search panel ---- */
+.srch{background:#eff1f5;border-bottom:2px solid #17468a;padding:7px 10px;flex-shrink:0}
+.srch-row{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px}
+.fld{display:flex;flex-direction:column;gap:2px}
+.fld label{font-size:10px;font-weight:700;color:#444;white-space:nowrap}
+input.fc,select.fc{height:24px;padding:1px 5px;border:1px solid #8899aa;border-radius:2px;background:#fff;font-size:12px;font-family:inherit;outline:none}
+input.fc:focus,select.fc:focus{border-color:#17468a;box-shadow:0 0 0 2px rgba(23,70,138,.18)}
+.dr{display:flex;align-items:center;gap:3px}
+.dr input.fc{width:100px}
+.tilde{font-weight:700;color:#666;font-size:13px}
+.code-grp{display:flex;gap:1px}
+.code-grp input.fc{border-radius:2px 0 0 2px}
+.btn-pop{height:24px;width:24px;padding:0;background:#c8d4e8;border:1px solid #8899aa;border-left:none;border-radius:0 2px 2px 0;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#17468a}
+.btn-pop:hover{background:#a8bcd8}
+.btn-qry{height:24px;padding:0 14px;background:#17468a;color:#fff;border:none;border-radius:2px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;font-family:inherit}
+.btn-qry:hover{background:#0f2e5e}
+.btn-clr{height:24px;padding:0 10px;background:#606b77;color:#fff;border:none;border-radius:2px;font-size:12px;cursor:pointer;font-family:inherit}
+.btn-clr:hover{background:#474f57}
+.msg{display:none;padding:5px 10px;border-radius:2px;font-size:11px;margin-top:5px;align-items:flex-start;gap:6px;line-height:1.5}
+.msg.show{display:flex}
+.msg.err {background:#fff0f0;border:1px solid #f5c0c0;color:#8b0000}
+.msg.warn{background:#fffbe6;border:1px solid #f0d060;color:#664400}
+.msg.info{background:#eef5ff;border:1px solid #aac8f0;color:#003080}
+
+/* ---- Main split layout ---- */
+.main-content{flex:1;display:flex;overflow:hidden;padding:3px;gap:0}
+
+/* ---- Left pane (grid) ---- */
+.left-pane{display:flex;flex-direction:column;flex:0 0 auto;width:58%;overflow:hidden;background:#fff;border-radius:2px;box-shadow:0 1px 4px rgba(0,0,0,.15);min-width:200px}
+/* ---- Splitter (드래그 리사이즈) ---- */
+.splitter{width:5px;flex-shrink:0;background:#b8c0cc;cursor:col-resize;margin:0 2px;border-radius:3px;transition:background .2s;position:relative}
+.splitter:hover,.splitter.dragging{background:#17468a}
+.splitter::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:2px;height:36px;background:rgba(255,255,255,.7);border-radius:2px}
+.gtb{background:#e6ecf6;border-bottom:1px solid #c0c8d8;padding:4px 8px;display:flex;align-items:center;gap:5px;flex-shrink:0}
+.btn-t{height:23px;padding:0 10px;background:#fff;border:1px solid #8899aa;border-radius:2px;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:3px;font-family:inherit;color:#333}
+.btn-t:hover{background:#d8e4ff}
+.cnt{margin-left:auto;font-size:11px;color:#333;font-weight:700}
+#grid{flex:1;overflow:hidden}
+.tabulator{border:none!important;font-size:12px;font-family:'맑은 고딕','Malgun Gothic',sans-serif}
+.tabulator .tabulator-header{background:#c5cfe8!important;border-bottom:2px solid #8899aa!important}
+.tabulator .tabulator-header .tabulator-col{background:#c5cfe8!important;border-right:1px solid #8899aa!important;font-weight:700;font-size:11px;color:#111}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-content{padding:3px 4px}
+.tabulator .tabulator-row{border-bottom:1px solid #e2e6f0;cursor:pointer}
+.tabulator .tabulator-row.tabulator-row-even{background:#f6f8ff}
+.tabulator .tabulator-row.tabulator-row-odd{background:#fff}
+.tabulator .tabulator-row:hover .tabulator-cell{background:#d4e2ff!important}
+.tabulator .tabulator-row.tabulator-selected .tabulator-cell{background:#b0c8f8!important;font-weight:700}
+.tabulator .tabulator-cell{padding:2px 4px;border-right:1px solid #e8eaf2}
+/* ---- 선택 체크박스 컬럼 ---- */
+.tabulator .tabulator-cell .tabulator-row-selection-checkbox{width:14px;height:14px;cursor:pointer;accent-color:#17468a}
+.tabulator .tabulator-col.tabulator-col-row-selection .tabulator-col-content{padding:2px;justify-content:center;display:flex}
+.tabulator .tabulator-footer{background:#e6ecf6;border-top:2px solid #8899aa}
+.bk-btn{font-size:10px;font-weight:700;padding:1px 6px;border-radius:2px;border:none;cursor:pointer;color:#fff;background:#c05800}
+.sv-btn{font-size:10px;font-weight:700;padding:1px 6px;border-radius:2px;border:none;cursor:pointer;color:#fff;background:#1050a0}
+.no-evd{color:#bbb;font-size:10px}
+
+/* ---- Right pane (invoice) ---- */
+.right-pane{display:flex;flex-direction:column;flex:1;overflow:hidden;background:#f2f5fa;border-radius:2px;box-shadow:0 1px 4px rgba(0,0,0,.15);min-width:260px}
+.inv-hdr{background:linear-gradient(90deg,#1a5296,#2a70c0);color:#fff;padding:5px 10px;font-size:12px;font-weight:700;flex-shrink:0;display:flex;align-items:center;gap:6px}
+.inv-hdr .inv-sub{font-size:10px;font-weight:400;opacity:.8;margin-left:6px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(255,255,255,.15);padding:1px 6px;border-radius:10px}
+
+/* ---- Invoice panel states ---- */
+.inv-body{flex:1;position:relative;overflow:hidden}
+.inv-body > div[id^="state"]{position:absolute;inset:0;display:none;flex-direction:column}
+.inv-body > div[id^="state"].active{display:flex}
+#stateNoRow,#stateAnalyzing{align-items:center;justify-content:center;text-align:center;padding:30px;gap:12px;color:#999}
+#stateNoRow i{font-size:3.5rem;color:#ccd4e8;display:block}
+#stateUpload{padding:10px;gap:8px}
+#stateResult{overflow:hidden}
+
+/* ---- Drop zone ---- */
+.drop-zone{border:2px dashed #7aaad8;border-radius:6px;padding:28px 16px;text-align:center;background:#e8f0fa;cursor:pointer;transition:all .2s;flex-shrink:0}
+.drop-zone:hover,.drop-zone.dragover{border-color:#17468a;background:#cce0f5;border-style:solid}
+.drop-zone .dz-icon{font-size:2.8rem;color:#17468a;margin-bottom:8px}
+.drop-zone p{margin:4px 0;font-size:12px;color:#446}
+.drop-zone .dz-hint{font-size:10px;color:#888;margin-top:6px}
+
+/* ---- Result panel ---- */
+#invFileBar{background:#dce6f4;border-bottom:1px solid #b8c8dc;padding:4px 8px;display:flex;align-items:center;gap:6px;flex-shrink:0;font-size:11px}
+#invResultContent{flex:1;overflow-y:auto;padding:0 0 6px 0}
+.inv-result{padding:8px 10px;display:flex;flex-direction:column;gap:8px}
+.inv-section-title{font-size:11px;font-weight:700;color:#17468a;border-bottom:2px solid #c0cce0;padding-bottom:3px;margin-bottom:5px;display:flex;align-items:center;gap:5px}
+.inv-grid2{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px}
+.inv-grid1{display:grid;grid-template-columns:1fr;gap:3px}
+.inv-field{display:flex;flex-direction:column;gap:1px}
+.inv-field label{font-size:9px;color:#778;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+.inv-field .val{font-size:11px;color:#222;padding:2px 5px;background:#fff;border:1px solid #dde0ea;border-radius:2px;min-height:20px;word-break:break-all}
+.val.ok{border-color:#4cae4c;background:#f0fff4;color:#1a6a1a}
+.val.ng{border-color:#d9534f;background:#fff5f5;color:#8b0000}
+
+/* ---- Items table ---- */
+.items-tbl{width:100%;border-collapse:collapse;font-size:11px}
+.items-tbl th{background:#c5cfe8;border:1px solid #8899aa;padding:3px 5px;font-weight:700;text-align:center;white-space:nowrap}
+.items-tbl td{border:1px solid #dde0e8;padding:3px 5px}
+.items-tbl tr:nth-child(even) td{background:#f6f8ff}
+.cost-badge{font-size:9px;font-weight:700;padding:1px 5px;border-radius:2px;color:#fff;display:inline-block}
+.c55111{background:#c05800}.c55122{background:#1050a0}.c55199{background:#1a8050}.cunk{background:#888}
+
+/* ---- Compare table ---- */
+.cmp-tbl{width:100%;border-collapse:collapse;font-size:11px}
+.cmp-tbl th{background:#e0e8f4;border:1px solid #c0c8d8;padding:3px 6px;font-weight:700;font-size:10px;text-align:center}
+.cmp-tbl td{border:1px solid #dde0e8;padding:3px 6px;vertical-align:middle}
+.cmp-ok{color:#1a7a1a;font-weight:700;text-align:center}
+.cmp-ng{color:#c03030;font-weight:700;text-align:center}
+.cmp-na{color:#aaa;text-align:center}
+
+/* ---- Invoice actions bar ---- */
+#invActions{display:none;background:#dce6f4;border-top:1px solid #b8c8dc;padding:5px 8px;flex-shrink:0;gap:6px}
+
+/* ---- Multi-PDF file list ---- */
+.pdf-list{display:flex;flex-direction:column;gap:3px;padding:4px 8px;flex-shrink:0;max-height:130px;overflow-y:auto}
+.pdf-item{display:flex;align-items:center;gap:5px;background:#fff;border:1px solid #d0d8e8;border-radius:3px;padding:3px 6px;font-size:11px}
+.pdf-item .pdf-icon{color:#c00;flex-shrink:0}
+.pdf-item .pdf-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334}
+.pdf-item .pdf-size{color:#999;white-space:nowrap;flex-shrink:0;font-size:10px}
+.pdf-item .btn-rm{width:16px;height:16px;background:#fce8e8;border:none;border-radius:2px;cursor:pointer;color:#c00;padding:0;flex-shrink:0;font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center}
+.pdf-item .btn-rm:hover{background:#f8c8c8}
+.analyze-bar{padding:5px 8px;flex-shrink:0;background:#e6ecf6;border-top:1px solid #c0c8d8}
+.btn-analyze{width:100%;height:27px;background:#17468a;color:#fff;border:none;border-radius:3px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;font-family:inherit}
+.btn-analyze:hover{background:#0f2e5e}
+.btn-analyze:disabled{background:#8899aa;cursor:not-allowed}
+
+/* ---- Result accordion ---- */
+.res-block{border-bottom:1px solid #d0d8e8;flex-shrink:0}
+.res-block-hdr{padding:5px 10px;background:#e6ecf6;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#334;user-select:none;border-top:1px solid #c0c8d8}
+.res-block-hdr:hover{background:#d4e2f4}
+.res-block-hdr .toggle-icon{font-size:10px;color:#667;margin-left:auto}
+.res-ok-badge{background:#e8f5e8;color:#1a7a1a;border:1px solid #b0d8b0;border-radius:3px;padding:1px 6px;font-size:10px;font-weight:700}
+.res-ng-badge{background:#ffe8e8;color:#cc0000;border:1px solid #f0b0b0;border-radius:3px;padding:1px 6px;font-size:10px;font-weight:700}
+.res-block-body{display:none}
+.res-block-body.open{display:block}
+
+/* ---- Selection badge (grid toolbar) ---- */
+#selBadge{font-size:11px;color:#17468a;font-weight:700;background:#d8e8ff;border:1px solid #b0c8f0;border-radius:3px;padding:1px 7px;display:none}
+
+/* ---- Loading overlay ---- */
+.ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;align-items:center;justify-content:center}
+.ov.show{display:flex}
+.ov-box{background:#fff;border-radius:6px;padding:28px 44px;text-align:center;box-shadow:0 6px 30px rgba(0,0,0,.3)}
+.ov-box p{margin-top:10px;font-size:13px;color:#222}
+
+/* ---- Popup modal ---- */
+.pop-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.pop-tbl thead th{background:#c5cfe8;border:1px solid #8899aa;padding:4px 8px;font-weight:700;text-align:center}
+.pop-tbl tbody td{border:1px solid #d8dde8;padding:3px 8px;cursor:pointer}
+.pop-tbl tbody tr:nth-child(even){background:#f6f8ff}
+.pop-tbl tbody tr:hover td{background:#d4e2ff}
+.pop-tbl tbody tr.selected td{background:#b0c8f8;font-weight:700}
+.pop-empty{padding:30px;text-align:center;color:#888;font-size:12px}
+</style>
+</head>
+<body>
+
+<!-- ===== Header ===== -->
+<div class="hdr">
+  <i class="bi bi-fuel-pump-fill"></i>
+  벙커 공급 비용 정산
+  <span class="hdr-sub" id="hdrSub">로딩 중...</span>
+  <span id="srvStatus" title="서버 연결 상태" style="margin-left:10px;font-size:11px;display:flex;align-items:center;gap:4px;opacity:.85">
+    <span id="srvDot" style="width:8px;height:8px;border-radius:50%;background:#888;display:inline-block;flex-shrink:0"></span>
+    <span id="srvTxt">확인 중</span>
+  </span>
+</div>
+
+<!-- ===== Search Panel ===== -->
+<div class="srch">
+  <div class="srch-row">
+    <div class="fld">
+      <label>회사(COMPCD)</label>
+      <select id="COMPCD" class="fc" style="width:140px">
+        <option value="">── 전체 ──</option>
+        <option value="SNKO">장금상선 (SNKO)</option>
+        <option value="HALK">흥아라인 (HALK)</option>
+      </select>
+    </div>
+    <div class="fld">
+      <label>서비스(SVRCD)</label>
+      <div class="code-grp">
+        <input id="SVRCD" class="fc" type="text" style="width:72px" placeholder="서비스코드" maxlength="10">
+        <button class="btn-pop" onclick="openPopup('SVRCD')" title="서비스코드 조회"><i class="bi bi-search" style="font-size:11px"></i></button>
+      </div>
+    </div>
+    <div class="fld">
+      <label>모선(VSLCD)</label>
+      <div class="code-grp">
+        <input id="VSLCD" class="fc" type="text" style="width:72px" placeholder="모선코드" maxlength="10">
+        <button class="btn-pop" onclick="openPopup('VSLCD')" title="모선코드 조회"><i class="bi bi-search" style="font-size:11px"></i></button>
+      </div>
+    </div>
+    <div class="fld">
+      <label>항차(VYG)</label>
+      <input id="VYG" class="fc" type="text" style="width:70px" placeholder="항차" maxlength="10">
+    </div>
+    <div class="fld">
+      <label>포트(PORT)</label>
+      <div class="code-grp">
+        <input id="PORT" class="fc" type="text" style="width:62px" placeholder="포트코드" maxlength="10">
+        <button class="btn-pop" onclick="openPopup('PORT')" title="포트코드 조회"><i class="bi bi-search" style="font-size:11px"></i></button>
+      </div>
+    </div>
+    <div class="fld">
+      <label>공급일 (SPFMDT ~ SPTODT)</label>
+      <div class="dr">
+        <input id="SPFMDT" class="fc" type="text" placeholder="YYYY-MM-DD">
+        <span class="tilde">~</span>
+        <input id="SPTODT" class="fc" type="text" placeholder="YYYY-MM-DD">
+      </div>
+    </div>
+    <div class="fld">
+      <label>&nbsp;</label>
+      <div style="display:flex;gap:4px">
+        <button class="btn-qry" onclick="doSearch()"><i class="bi bi-search"></i> 조회</button>
+        <button class="btn-clr" onclick="doReset()" title="초기화"><i class="bi bi-arrow-counterclockwise"></i></button>
+      </div>
+    </div>
+  </div>
+  <div class="msg" id="msgBar">
+    <i class="bi" id="msgIcon" style="flex-shrink:0;margin-top:1px"></i>
+    <div id="msgText"></div>
+  </div>
+</div>
+
+<!-- ===== Main Content: Split Pane ===== -->
+<div class="main-content" id="mainContent">
+
+  <!-- Left: Grid -->
+  <div class="left-pane" id="leftPane">
+    <div class="gtb">
+      <button class="btn-t" onclick="doExcel()"><i class="bi bi-file-earmark-excel" style="color:#1d7a3a"></i> Excel</button>
+      <button class="btn-t" onclick="tbl&&tbl.clearFilter(true)"><i class="bi bi-funnel"></i> 필터초기화</button>
+      <button class="btn-t" onclick="clearSelection()" id="btnClearSel" style="display:none"><i class="bi bi-x-circle"></i> 선택해제</button>
+      <span id="selBadge"></span>
+      <span class="cnt" id="cntLbl">총 0 건</span>
+    </div>
+    <div id="grid"></div>
+  </div>
+
+  <!-- Splitter -->
+  <div class="splitter" id="splitter"></div>
+
+  <!-- Right: Invoice Analysis Panel -->
+  <div class="right-pane" id="rightPane">
+    <div class="inv-hdr">
+      <i class="bi bi-file-pdf-fill"></i>
+      인보이스 분석
+      <span class="inv-sub" id="invRowInfo">행을 선택하세요</span>
+    </div>
+
+    <div class="inv-body">
+
+      <!-- State: no row selected (fallback, not used as initial) -->
+      <div id="stateNoRow">
+        <i class="bi bi-hand-index-thumb" style="font-size:3rem;color:#ccd4e8"></i>
+        <p style="font-size:13px;font-weight:700;color:#8898aa">왼쪽 그리드에서 행을 클릭하세요</p>
+        <p style="font-size:11px;color:#aab">행 선택 후 인보이스 PDF를 업로드하면<br>Claude AI가 자동으로 분석합니다</p>
+      </div>
+
+      <!-- State: upload (initial default state) -->
+      <div id="stateUpload" class="active">
+        <!-- Row info badge -->
+        <div id="invRowBadge" style="border-radius:4px;padding:5px 8px;font-size:11px;flex-shrink:0;display:flex;align-items:center;gap:5px;background:#f0f4fa;border:1px solid #c8d4e4;color:#667">
+          <i class="bi bi-info-circle" style="color:#99aacc"></i>
+          <span id="invRowBadgeText">왼쪽 목록에서 행을 선택하면 시스템 데이터와 비교합니다 &middot; 선택 없이도 PDF 분석 가능</span>
+        </div>
+        <!-- PDF file list (hidden until files added) -->
+        <div id="pdfFileList" class="pdf-list" style="display:none"></div>
+        <!-- Analyze start bar (shown when ≥1 file) -->
+        <div class="analyze-bar" id="analyzeBar" style="display:none">
+          <button class="btn-analyze" id="btnAnalyze" onclick="startAnalysis()">
+            <i class="bi bi-play-circle-fill"></i>
+            <span id="analyzeLabel">분석 시작 (0개)</span>
+          </button>
+        </div>
+        <!-- Drop zone -->
+        <div id="dropZone" class="drop-zone" onclick="document.getElementById('pdfInput').click()">
+          <div class="dz-icon"><i class="bi bi-cloud-upload-fill"></i></div>
+          <p><b>PDF 인보이스를 여기에 드래그</b></p>
+          <p style="color:#778">또는 클릭하여 파일 선택 <span style="color:#17468a;font-weight:700">(다중 선택 가능)</span></p>
+          <div class="dz-hint">PDF 파일 2개 이상 한 번에 분석 &middot; Claude AI 자동 처리</div>
+          <input type="file" id="pdfInput" accept=".pdf" multiple style="display:none">
+        </div>
+        <!-- Upload message -->
+        <div id="uploadMsg" class="msg" style="margin:0"></div>
+      </div>
+
+      <!-- State: analyzing -->
+      <div id="stateAnalyzing">
+        <div class="spinner-border text-primary" style="width:2.2rem;height:2.2rem"></div>
+        <p style="font-size:13px;font-weight:700;color:#334">Claude AI 분석 중...</p>
+        <p id="analyzingFile" style="font-size:11px;color:#778;max-width:200px;text-align:center;word-break:break-all"></p>
+        <p id="analyzingProgress" style="font-size:11px;color:#17468a;font-weight:700"></p>
+        <p style="font-size:10px;color:#aaa">파일당 10~30초 소요됩니다</p>
+      </div>
+
+      <!-- State: result -->
+      <div id="stateResult">
+        <!-- Result summary bar -->
+        <div id="invFileBar">
+          <i class="bi bi-check-circle-fill" style="color:#1a8a1a;font-size:13px"></i>
+          <span id="invFileName" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334;font-weight:700"></span>
+          <button class="btn-t" onclick="reAnalyze()" style="height:20px;padding:0 7px;font-size:10px">
+            <i class="bi bi-arrow-repeat"></i> 다시 분석
+          </button>
+        </div>
+        <!-- Scrollable result (accordion per PDF) -->
+        <div id="invResultContent" style="flex:1;overflow-y:auto"></div>
+      </div>
+
+    </div><!-- /inv-body -->
+
+    <!-- Actions bar (result state only) -->
+    <div id="invActions">
+      <button class="btn-t" onclick="exportCsv()">
+        <i class="bi bi-file-earmark-excel" style="color:#1d7a3a"></i> CSV 저장
+      </button>
+      <button class="btn-t" onclick="reAnalyze()">
+        <i class="bi bi-arrow-repeat"></i> 재분석
+      </button>
+    </div>
+
+  </div><!-- /right-pane -->
+
+</div><!-- /main-content -->
+
+<!-- ===== 거래처 불일치 에러 다이얼로그 ===== -->
+<div id="vendorErrDlg" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.45);align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:6px;width:360px;box-shadow:0 8px 32px rgba(0,0,0,.35);overflow:hidden;animation:dlgIn .15s ease">
+    <div style="background:#c03030;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:8px">
+      <i class="bi bi-exclamation-octagon-fill" style="font-size:1.2rem"></i>
+      <span style="font-size:13px;font-weight:700">거래처 불일치 — 선택 불가</span>
+    </div>
+    <div style="padding:18px 18px 14px">
+      <p id="vendorErrMsg" style="font-size:12px;color:#333;line-height:1.7;margin:0"></p>
+    </div>
+    <div style="padding:0 18px 16px;display:flex;justify-content:flex-end">
+      <button onclick="document.getElementById('vendorErrDlg').style.display='none'"
+        style="height:30px;padding:0 24px;background:#c03030;color:#fff;border:none;border-radius:3px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">
+        확인
+      </button>
+    </div>
+  </div>
+</div>
+<style>@keyframes dlgIn{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}</style>
+
+<!-- Loading overlay -->
+<div class="ov" id="ov">
+  <div class="ov-box">
+    <div class="spinner-border text-primary" style="width:2.2rem;height:2.2rem" role="status"></div>
+    <p>데이터 조회 중...</p>
+  </div>
+</div>
+
+<!-- ===== Code Popup Modal ===== -->
+<div class="modal fade" id="codeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:540px">
+    <div class="modal-content" style="border-radius:4px;border:2px solid #17468a">
+      <div style="background:#17468a;color:#fff;padding:7px 12px;display:flex;align-items:center;gap:8px;border-radius:2px 2px 0 0">
+        <i class="bi bi-search"></i>
+        <span id="popTitle" style="font-size:13px;font-weight:700">코드 조회</span>
+        <button type="button" style="margin-left:auto;background:none;border:none;color:#fff;font-size:18px;line-height:1;cursor:pointer;padding:0" data-bs-dismiss="modal">&times;</button>
+      </div>
+      <div style="padding:8px 10px;background:#eff1f5;border-bottom:1px solid #c0c8d8;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:4px">
+          <label style="font-size:11px;font-weight:700;color:#444;white-space:nowrap">회사(PCOMPCD)</label>
+          <select id="popCompcd" class="fc" style="width:130px;height:26px">
+            <option value="">── 전체 ──</option>
+            <option value="SNKO">장금상선(SNKO)</option>
+            <option value="HALK">흥아라인(HALK)</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px">
+          <label style="font-size:11px;font-weight:700;color:#444;white-space:nowrap">검색어(PWORD)</label>
+          <input id="popPword" class="fc" type="text" style="width:130px;height:26px" placeholder="코드 또는 명칭">
+        </div>
+        <button class="btn-qry" onclick="popupSearch()" style="height:26px;padding:0 10px">
+          <i class="bi bi-search"></i> 조회
+        </button>
+        <button style="height:26px;padding:0 8px;background:#fff;border:1px solid #8899aa;border-radius:2px;font-size:11px;cursor:pointer;color:#333"
+          onclick="document.getElementById('popCompcd').value='';document.getElementById('popPword').value='';popupSearch()">전체</button>
+      </div>
+      <div style="padding:8px 10px;min-height:280px;max-height:360px;overflow-y:auto">
+        <div id="popResult"></div>
+      </div>
+      <div style="padding:6px 10px;background:#e6ecf6;border-top:1px solid #c0c8d8;display:flex;align-items:center;gap:8px">
+        <span id="popCnt" style="font-size:11px;color:#444"></span>
+        <span style="font-size:10px;color:#888">※ 행을 더블클릭하면 선택됩니다</span>
+        <button type="button" class="btn-clr" data-bs-dismiss="modal" style="margin-left:auto;height:24px;padding:0 12px">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tabulator/6.2.1/js/tabulator.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/l10n/ko.js"></script>
+<script>
+'use strict';
+// 상대경로 사용 → CORS 없음, 포트 하드코딩 없음
+// file:// 로 직접 열면 동작 안 함 → run.bat 실행 후 http://localhost:5000 으로 접속해야 함
+const API = (()=>{
+  if (window.location.protocol === 'file:') return 'http://localhost:5000'; // file:// 직접 오픈 fallback
+  return ''; // 동일 오리진 (http://localhost:5000) → 상대경로
+})();
+let tbl            = null;
+let selectedRows   = [];          // 왼쪽 선택 행 배열 (동일 거래처만)
+let _selVendor     = '';          // 현재 잠긴 거래처 코드 (다중선택 시 기준값)
+let _selVendorNm   = '';          // 현재 잠긴 거래처 이름 (에러 모달 표시용)
+let pendingFiles   = [];          // 업로드 대기 File 객체 배열
+let lastAnalyzedList = [];        // 분석 완료 결과 배열 [{fileName, data}, ...]
+
+/* ============================================================
+   Date pickers
+   ============================================================ */
+const today = new Date();
+const m1 = new Date(today); m1.setMonth(m1.getMonth()-1);
+const fpOpt = {dateFormat:'Y-m-d', locale:'ko', allowInput:true};
+flatpickr('#SPFMDT', {...fpOpt, defaultDate:m1});
+flatpickr('#SPTODT', {...fpOpt, defaultDate:today});
+
+/* ============================================================
+   Message helpers
+   ============================================================ */
+const ICONS = {err:'bi-exclamation-triangle-fill', warn:'bi-exclamation-circle-fill', info:'bi-info-circle-fill'};
+function showMsg(type, html) {
+  document.getElementById('msgIcon').className = 'bi '+(ICONS[type]||ICONS.err);
+  document.getElementById('msgText').innerHTML  = html;
+  document.getElementById('msgBar').className   = 'msg '+type+' show';
+}
+function hideMsg() { document.getElementById('msgBar').className = 'msg'; }
+function setCnt(n) { document.getElementById('cntLbl').textContent = '총 '+n.toLocaleString()+' 건'; }
+function toApiDt(v) { return v ? v.replace(/-/g,'') : ''; }
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmtNum(v) {
+  if (v===null||v===undefined||v==='') return '-';
+  const n = parseFloat(v);
+  if (isNaN(n)) return String(v);
+  return n.toLocaleString('en-US', {maximumFractionDigits:3});
+}
+
+/* ============================================================
+   Grid formatters
+   ============================================================ */
+function fmtChk(cell) {
+  const v=cell.getValue(), el=document.createElement('input');
+  el.type='checkbox';
+  el.checked=(v===true||v==='Y'||v===1||v==='1');
+  el.style.cursor='pointer';
+  el.onclick  = e => e.stopPropagation();   // 데이터 체크박스 클릭이 행 선택으로 이어지지 않도록
+  el.onchange = ()=>cell.setValue(el.checked?'Y':'N');
+  return el;
+}
+function fmtEvd(cls) {
+  return function(cell) {
+    const v=cell.getValue();
+    if(!v) return '<span class="no-evd">-</span>';
+    const b=document.createElement('button');
+    b.className=cls; b.textContent=v; b.title='증빙: '+v;
+    b.onclick=()=>alert('증빙 조회: '+v);
+    return b;
+  };
+}
+
+/* ============================================================
+   Grid columns
+   ============================================================ */
+const COLS = [
+  /* ---- 선택 체크박스 (동일 거래처만 다중 선택) ---- */
+  {title:'', formatter:'rowSelection', titleFormatter:false,
+   width:32, hozAlign:'center', frozen:true, headerSort:false},
+  {title:'No',          field:'_no',       width:40,  hozAlign:'center', frozen:true, formatter:c=>c.getRow().getPosition()},
+  {title:'서비스코드',  field:'SVC',       width:72,  hozAlign:'center', frozen:true},
+  {title:'모선코드',    field:'VSLCD',     width:72,  hozAlign:'center', frozen:true},
+  {title:'항차',        field:'VYGB',      width:65,  hozAlign:'center'},
+  {title:'SEQ',         field:'SEQ',       width:44,  hozAlign:'center'},
+  {title:'포트',        field:'PORTCD',    width:60,  hozAlign:'center'},
+  {title:'공급일',      field:'SUPPLYDT',  width:88,  hozAlign:'center'},
+  {title:'Vendor.Inv',  field:'VENDOR_INV',width:72,  hozAlign:'center', formatter:fmtChk},
+  {title:'Survey.Inv',  field:'SURVEY_INV',width:72,  hozAlign:'center', formatter:fmtChk},
+  {title:'Vendor Cd',   field:'VENDOR_CD', width:70,  hozAlign:'center'},
+  {title:'Vendor Name', field:'VENDOR_NM', width:195, headerFilter:'input'},
+  {title:'Survey Cd',   field:'SURVEY_CD', width:70,  hozAlign:'center'},
+  {title:'Survey Nm',   field:'SURVEY_NM', width:160, headerFilter:'input'},
+  {title:'전표생성여부',field:'SLIP',      width:72,  hozAlign:'center', formatter:fmtChk},
+  {title:'Bunker.Evd',  field:'BUNKER_EVD',width:108, hozAlign:'center', formatter:fmtEvd('bk-btn')},
+  {title:'Survey.Evd',  field:'SURVEY_EVD',width:108, hozAlign:'center', formatter:fmtEvd('sv-btn')},
+];
+
+function extraCols(row) {
+  if (!row) return [];
+  const known = new Set(COLS.map(c=>c.field));
+  return Object.keys(row).filter(k=>!known.has(k)).map(k=>({title:k,field:k,width:100}));
+}
+
+/* ---- 거래처 불일치 에러 모달 ---- */
+function showVendorError(newVendor, baseVendor) {
+  document.getElementById('vendorErrMsg').innerHTML =
+    '현재 선택된 거래처: &nbsp;<b style="color:#17468a">' + escHtml(baseVendor) + '</b><br><br>'
+    + '선택하려는 거래처: &nbsp;<b style="color:#c03030">' + escHtml(newVendor) + '</b><br><br>'
+    + '<span style="font-size:11px;color:#888">동일한 거래처의 행만 함께 선택할 수 있습니다.<br>'
+    + '직전에 체크한 항목은 자동으로 해제되었습니다.</span>';
+  document.getElementById('vendorErrDlg').style.display = 'flex';
+}
+function hideVendorError() {
+  document.getElementById('vendorErrDlg').style.display = 'none';
+}
+
+function initGrid(data, addCols) {
+  const cols = addCols&&addCols.length ? [...COLS,...addCols] : COLS;
+  if (tbl) { tbl.setColumns(cols); tbl.setData(data); tbl.deselectRow(); _selVendor=''; _selVendorNm=''; return; }
+  tbl = new Tabulator('#grid', {
+    data, columns:cols, layout:'fitDataStretch', height:'100%',
+    movableColumns:true, selectable:true,
+    rowSelected: function(row) {
+      const d   = row.getData();
+      const v   = d.VENDOR_CD || d.VENDOR_NM || '';
+      const vNm = d.VENDOR_NM || d.VENDOR_CD || '';
+      /* 첫 선택: 거래처 기준 잠금 (캡처 단계에서 이미 차단했으므로 여기선 항상 유효) */
+      if (!_selVendor && v) { _selVendor = v; _selVendorNm = vNm; }
+      selectedRows = tbl.getSelectedData();
+      updateSelectionUI();
+    },
+    rowDeselected: function(row) {
+      selectedRows = tbl.getSelectedData();
+      /* 모두 해제되면 거래처 기준 초기화 */
+      if (!selectedRows.length) { _selVendor = ''; _selVendorNm = ''; }
+      updateSelectionUI();
+    },
+    dataLoaded: d => setCnt(d.length),
+  });
+}
+
+/* ============================================================
+   Error / data helpers
+   ============================================================ */
+function buildErrMsg(status, json) {
+  const errText =
+    (json&&(json.error||json.ERROR)) ||
+    (json&&json.data&&typeof json.data==='object'&&(json.data.error||json.data.ERROR)) ||
+    (json&&(json.message||json.MESSAGE)) || '';
+  if (typeof errText==='string'&&errText.includes('ORA-')) {
+    const lines=(errText.match(/(ORA-\d+[^\n]*|PLS-\d+[^\n]*)/g)||[]).join('<br>');
+    if (errText.includes('PLS-00201')||errText.includes('must be declared'))
+      return 'Oracle 오류: 패키지/프로시저를 찾을 수 없습니다.<br>'
+           + '<code style="font-size:10px">'+lines+'</code><br>'
+           + 'Config.ini 의 [SEARCH PKG], [SEARCH PROC] 를 확인하세요.';
+    return 'Oracle 오류<br><code style="font-size:10px">'+lines+'</code>';
+  }
+  if (!status||status===0) return '서버 연결 실패. run.bat 을 먼저 실행하세요.';
+  if (status===401||status===403) return 'API 인증 실패 (HTTP '+status+'). Config.ini [API KEY] 확인';
+  if (status===404) return 'API URL 없음 (HTTP 404). Config.ini [API URL] 확인';
+  if (status===503) return 'API 서버 응답 없음 — <b>VPN 연결</b>을 확인하세요.<br><span style="font-size:10px;color:#888">'+(errText||'')+'</span>';
+  return 'API 오류 (HTTP '+status+')<br>'+(errText||'');
+}
+
+function extractRows(json) {
+  if (Array.isArray(json)) return json;
+  const keys=['data','DATA','result','RESULT','rows','ROWS','list','LIST',
+               'items','ITEMS','body','BODY','records','RECORDS',
+               'resultData','RESULTDATA','returnData','RETURNDATA'];
+  for (const k of keys) { if (json[k]&&Array.isArray(json[k])) return json[k]; }
+  for (const k of Object.keys(json)) { if (Array.isArray(json[k])) return json[k]; }
+  return null;
+}
+
+/* ============================================================
+   Main search
+   ============================================================ */
+async function doSearch() {
+  hideMsg();
+  const prm = {
+    COMPCD: document.getElementById('COMPCD').value.trim(),
+    SVRCD:  document.getElementById('SVRCD').value.trim().toUpperCase(),
+    VSLCD:  document.getElementById('VSLCD').value.trim().toUpperCase(),
+    VYG:    document.getElementById('VYG').value.trim().toUpperCase(),
+    PORT:   document.getElementById('PORT').value.trim().toUpperCase(),
+    SPFMDT: toApiDt(document.getElementById('SPFMDT').value),
+    SPTODT: toApiDt(document.getElementById('SPTODT').value),
+  };
+  if (!prm.SPFMDT||!prm.SPTODT) { showMsg('err','<b>필수 입력:</b> 공급일(SPFMDT ~ SPTODT)을 입력하세요.'); return; }
+  if (prm.SPFMDT>prm.SPTODT)    { showMsg('err','<b>날짜 오류:</b> 시작일이 종료일보다 늦습니다.'); return; }
+
+  document.getElementById('ov').classList.add('show');
+  let httpStatus=0;
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(), 45000);  // 서버 타임아웃(30초)+여유(15초)
+  try {
+    const res = await fetch(API+'/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(prm),signal:ctrl.signal});
+    clearTimeout(timer);
+    httpStatus = res.status;
+    const json = await res.json();
+    const bodyCode = +(json.code||json.CODE||0);
+    const hasErr = !res.ok||json.error||json.ERROR||(bodyCode>=400&&bodyCode!==200);
+    if (hasErr) { showMsg('err','<b>조회 실패</b> &nbsp;'+buildErrMsg(httpStatus||bodyCode,json)); if(tbl)tbl.setData([]); setCnt(0); return; }
+    const rows = extractRows(json);
+    if (rows===null) {
+      const preview=JSON.stringify(json,null,2).substring(0,500);
+      showMsg('warn','<b>응답 구조 불일치</b><pre style="margin:4px 0 0;font-size:10px;white-space:pre-wrap;max-height:100px;overflow:auto;background:#f8f8f8;padding:4px;border:1px solid #ccc">'+preview.replace(/</g,'&lt;')+'</pre>');
+      if(tbl)tbl.setData([]); setCnt(0); return;
+    }
+    initGrid(rows, extraCols(rows[0]));
+    setCnt(rows.length);
+    if (!rows.length) {
+      const conds = [];
+      if (prm.COMPCD) conds.push('회사: '+prm.COMPCD);
+      if (prm.SVRCD)  conds.push('서비스: '+prm.SVRCD);
+      if (prm.VSLCD)  conds.push('모선: '+prm.VSLCD);
+      if (prm.VYG)    conds.push('항차: '+prm.VYG);
+      if (prm.PORT)   conds.push('포트: '+prm.PORT);
+      if (prm.SPFMDT) conds.push('공급일: '+prm.SPFMDT+'~'+prm.SPTODT);
+      const condStr = conds.length ? ' <span style="font-weight:400">('+conds.join(', ')+')</span>' : '';
+      showMsg('info','조회 결과가 없습니다.'+condStr+'<br><span style="font-size:10px;color:#666">조회 조건을 확인하거나 공급일 범위를 조정해보세요.</span>');
+    }
+    resetInvPanel();
+  } catch(e) {
+    clearTimeout(timer);
+    if (e.name==='AbortError') {
+      showMsg('err','<b>조회 시간 초과 (45초)</b><br>백엔드 API 응답 없음 — <b>VPN 연결 여부</b>를 먼저 확인하세요.');
+    } else if (e instanceof TypeError) {
+      // 원인 판별: file:// 직접 오픈 vs 서버 미실행
+      const hint = window.location.protocol==='file:'
+        ? '<br><span style="color:#c03">⚠ 브라우저에서 파일을 직접 열면 안 됩니다.<br>run.bat 실행 후 <b>http://localhost:5000</b> 으로 접속하세요.</span>'
+        : '<br>run.bat 을 먼저 실행하세요. <span style="font-size:10px;color:#888">('+e.message+')</span>';
+      showMsg('err','<b>서버 연결 실패</b>'+hint);
+    } else {
+      showMsg('err','<b>오류:</b> '+e.message);
+    }
+    if(tbl)tbl.setData([]); setCnt(0);
+  } finally {
+    document.getElementById('ov').classList.remove('show');
+  }
+}
+
+function doReset() {
+  document.getElementById('COMPCD').value='';
+  ['SVRCD','VSLCD','VYG','PORT'].forEach(id=>document.getElementById(id).value='');
+  flatpickr('#SPFMDT').setDate(m1);
+  flatpickr('#SPTODT').setDate(today);
+  hideMsg(); setCnt(0);
+  if(tbl) tbl.setData([]);
+  resetInvPanel();
+}
+
+function doExcel() {
+  if (!tbl||!tbl.getData().length) { showMsg('warn','저장할 데이터가 없습니다.'); return; }
+  tbl.download('csv','BunkerSupplyCost.csv',{bom:true});
+}
+
+/* ============================================================
+   Code popup modal
+   ============================================================ */
+const POP_CFG = {
+  SVRCD: {title:'서비스코드 조회'},
+  VSLCD: {title:'모선코드 조회'},
+  PORT:  {title:'포트코드 조회'},
+};
+let popType='', popModal=null;
+
+function openPopup(type) {
+  popType = type;
+  const cfg = POP_CFG[type] || {title:type+' 조회'};
+  document.getElementById('popTitle').textContent  = cfg.title;
+  document.getElementById('popCompcd').value       = document.getElementById('COMPCD').value || '';
+  document.getElementById('popPword').value        = '';
+  document.getElementById('popResult').innerHTML   = '';
+  document.getElementById('popCnt').textContent    = '';
+  if (!popModal) popModal = new bootstrap.Modal(document.getElementById('codeModal'));
+  popModal.show();
+  setTimeout(()=>{ document.getElementById('popPword').focus(); popupSearch(); }, 300);
+}
+
+['popCompcd','popPword'].forEach(id=>{
+  document.getElementById(id).addEventListener('keydown', e=>{
+    if (e.key==='Enter') { e.preventDefault(); popupSearch(); }
+  });
+});
+
+async function popupSearch() {
+  const pcompcd = document.getElementById('popCompcd').value.trim();
+  const pword   = document.getElementById('popPword').value.trim();
+  const result  = document.getElementById('popResult');
+  result.innerHTML = '<div class="pop-empty"><div class="spinner-border spinner-border-sm text-primary"></div> 조회 중...</div>';
+  document.getElementById('popCnt').textContent = '';
+  try {
+    const res = await fetch(API+'/api/popup', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({type:popType, pcompcd, pword}),
+    });
+    const json = await res.json();
+    if (json.error) {
+      result.innerHTML = '<div class="pop-empty" style="color:#8b0000"><i class="bi bi-exclamation-triangle-fill"></i> '+escHtml(json.error)+'</div>';
+      return;
+    }
+    const rows = extractRows(json);
+    if (!rows) {
+      const preview = JSON.stringify(json,null,2).substring(0,800);
+      result.innerHTML = '<div class="pop-empty" style="text-align:left;color:#8b0000"><b>응답 구조 확인 필요</b>'
+        + '<pre style="margin:6px 0 0;font-size:10px;white-space:pre-wrap;background:#f8f8f8;padding:6px;border:1px solid #ccc;max-height:200px;overflow:auto">'+escHtml(preview)+'</pre></div>';
+      return;
+    }
+    if (!rows.length) {
+      result.innerHTML = '<div class="pop-empty">조회된 데이터가 없습니다.</div>';
+      document.getElementById('popCnt').textContent = '0 건';
+      return;
+    }
+    const keyword = pword.toUpperCase();
+    const filtered = keyword
+      ? rows.filter(row => Object.values(row).some(v => String(v??'').toUpperCase().includes(keyword)))
+      : rows;
+
+    document.getElementById('popCnt').textContent =
+      (keyword && filtered.length < rows.length)
+        ? filtered.length.toLocaleString()+' 건 (전체 '+rows.length.toLocaleString()+'건)'
+        : filtered.length.toLocaleString()+' 건';
+
+    if (!filtered.length) {
+      result.innerHTML = '<div class="pop-empty">검색 결과가 없습니다.</div>'; return;
+    }
+    const keys    = Object.keys(rows[0]);
+    // 팝업 타입에 맞는 코드 컬럼 자동 탐지
+    const codeAliases = {
+      SVRCD: ['SVRCD','SVC','SERVICECODE','SERVICE_CODE'],
+      VSLCD: ['VSLCD','VSLCD','VESSELCODE','VESSEL_CODE'],
+      PORT:  ['PORT','PORTCD','PORT_CD','PORTCODE'],
+    };
+    const aliases = codeAliases[popType] || [];
+    const detectedKey = aliases.find(a => keys.some(k => k.toUpperCase()===a.toUpperCase()))
+      ? keys.find(k => aliases.some(a => a.toUpperCase()===k.toUpperCase()))
+      : keys[0];
+
+    let html = '<table class="pop-tbl"><thead><tr>';
+    keys.forEach(k => { html += '<th>'+escHtml(k)+'</th>'; });
+    html += '</tr></thead><tbody>';
+    filtered.forEach((row,i)=>{
+      html += '<tr data-idx="'+i+'" ondblclick="popSelect(this)" onclick="popHighlight(this)">';
+      keys.forEach(k=>{ html += '<td>'+escHtml(String(row[k]??''))+'</td>'; });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    result.innerHTML  = html;
+    result._rows      = filtered;
+    result._codeKey   = detectedKey;
+  } catch(e) {
+    result.innerHTML = '<div class="pop-empty" style="color:#8b0000">오류: '+escHtml(e.message)+'</div>';
+  }
+}
+
+function popHighlight(tr) {
+  tr.closest('tbody').querySelectorAll('tr').forEach(r=>r.classList.remove('selected'));
+  tr.classList.add('selected');
+}
+function popSelect(tr) {
+  const result = document.getElementById('popResult');
+  const code   = result._rows[+tr.dataset.idx][result._codeKey];
+  document.getElementById(popType).value = code ?? '';
+  popModal.hide();
+}
+
+/* ============================================================
+   Invoice panel - state machine
+   ============================================================ */
+let selectedRow   = null;
+let lastAnalyzed  = null;
+let lastFile      = null;
+
+const STATE_IDS = {norow:'stateNoRow', upload:'stateUpload', analyzing:'stateAnalyzing', result:'stateResult'};
+function setInvState(state) {
+  Object.values(STATE_IDS).forEach(id=>{
+    const el = document.getElementById(id); if(el) el.classList.remove('active');
+  });
+  const el = document.getElementById(STATE_IDS[state]||'stateNoRow');
+  if(el) el.classList.add('active');
+  document.getElementById('invActions').style.display = state==='result' ? 'flex' : 'none';
+}
+
+/* ---- 행 선택 배지 갱신 ---- */
+function updateRowBadge() {
+  const badge = document.getElementById('invRowBadge');
+  const text  = document.getElementById('invRowBadgeText');
+  const cnt   = selectedRows.length;
+  if (cnt > 0) {
+    const vendor = selectedRows[0].VENDOR_NM || selectedRows[0].VENDOR_CD || '';
+    badge.style.background  = '#e0ecfa';
+    badge.style.borderColor = '#b0c8e8';
+    badge.style.color       = '#17468a';
+    badge.querySelector('i').className   = 'bi bi-check-circle-fill';
+    badge.querySelector('i').style.color = '#1a8a1a';
+    text.textContent = cnt + '건 선택 · 거래처: ' + vendor
+      + (cnt > 1 ? ' (' + cnt + '개 행)' : '');
+  } else {
+    badge.style.background  = '#f0f4fa';
+    badge.style.borderColor = '#c8d4e4';
+    badge.style.color       = '#667';
+    badge.querySelector('i').className   = 'bi bi-info-circle';
+    badge.querySelector('i').style.color = '#99aacc';
+    text.textContent = '왼쪽 목록에서 행을 선택하면 시스템 데이터와 비교합니다 · 선택 없이도 PDF 분석 가능';
+  }
+}
+
+/* ---- 그리드 선택 상태 UI 갱신 ---- */
+function updateSelectionUI() {
+  const cnt = selectedRows.length;
+  const selBadge  = document.getElementById('selBadge');
+  const btnClear  = document.getElementById('btnClearSel');
+  if (cnt > 0) {
+    const vendor = selectedRows[0].VENDOR_NM || selectedRows[0].VENDOR_CD || '';
+    selBadge.textContent = cnt + '건 선택 (' + vendor + ')';
+    selBadge.style.display = 'inline';
+    btnClear.style.display = 'flex';
+    document.getElementById('invRowInfo').textContent = vendor + ' (' + cnt + '건)';
+  } else {
+    selBadge.style.display = 'none';
+    btnClear.style.display = 'none';
+    document.getElementById('invRowInfo').textContent = 'PDF 분석';
+  }
+  updateRowBadge();
+}
+
+function clearSelection() {
+  if (tbl) tbl.deselectRow();
+  selectedRows = [];
+  _selVendor   = '';
+  _selVendorNm = '';
+  updateSelectionUI();
+}
+
+function resetInvPanel() {
+  pendingFiles     = [];
+  lastAnalyzedList = [];
+  document.getElementById('uploadMsg').className = 'msg';
+  renderFileList();
+  updateRowBadge();
+  setInvState('upload');
+}
+
+function reAnalyze() {
+  pendingFiles     = [];
+  lastAnalyzedList = [];
+  document.getElementById('uploadMsg').className = 'msg';
+  renderFileList();
+  setInvState('upload');
+}
+
+/* ============================================================
+   Multi-PDF upload & analysis
+   ============================================================ */
+document.getElementById('pdfInput').addEventListener('change', function() {
+  addFiles([...this.files]);
+  this.value = '';
+});
+
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover',  e=>{ e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', ()=>dz.classList.remove('dragover'));
+dz.addEventListener('drop', e=>{
+  e.preventDefault();
+  dz.classList.remove('dragover');
+  addFiles([...e.dataTransfer.files]);
+});
+
+function showUploadMsg(type, html) {
+  const el = document.getElementById('uploadMsg');
+  const icon = type==='err' ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill';
+  el.innerHTML = '<i class="bi '+icon+'" style="flex-shrink:0"></i><div>'+html+'</div>';
+  el.className = 'msg '+type+' show';
+}
+
+function formatBytes(b) {
+  if (b<1024) return b+' B';
+  if (b<1048576) return (b/1024).toFixed(1)+' KB';
+  return (b/1048576).toFixed(1)+' MB';
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload  = ()=> resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+  });
+}
+
+function addFiles(files) {
+  const pdfs = files.filter(f => f.type==='application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+  const bad  = files.length - pdfs.length;
+  if (bad > 0) showUploadMsg('warn', bad + '개 파일은 PDF가 아니어서 제외됐습니다.');
+  else         document.getElementById('uploadMsg').className = 'msg';
+  pdfs.forEach(f => {
+    if (!pendingFiles.some(p => p.name === f.name && p.size === f.size)) {
+      pendingFiles.push(f);
+    }
+  });
+  renderFileList();
+  if (pdfs.length && !document.getElementById('uploadMsg').classList.contains('show')) {
+    // auto-scroll the file list
+  }
+}
+
+function renderFileList() {
+  const list    = document.getElementById('pdfFileList');
+  const bar     = document.getElementById('analyzeBar');
+  const label   = document.getElementById('analyzeLabel');
+  if (!pendingFiles.length) {
+    list.style.display = 'none';
+    bar.style.display  = 'none';
+    return;
+  }
+  list.style.display = 'flex';
+  bar.style.display  = 'block';
+  label.textContent  = '분석 시작 (' + pendingFiles.length + '개 파일)';
+  list.innerHTML = pendingFiles.map((f, i) =>
+    '<div class="pdf-item">'
+    + '<i class="bi bi-file-pdf-fill pdf-icon"></i>'
+    + '<span class="pdf-name" title="'+escHtml(f.name)+'">'+escHtml(f.name)+'</span>'
+    + '<span class="pdf-size">'+formatBytes(f.size)+'</span>'
+    + '<button class="btn-rm" onclick="removeFile('+i+')" title="제거">&times;</button>'
+    + '</div>'
+  ).join('');
+}
+
+function removeFile(idx) {
+  pendingFiles.splice(idx, 1);
+  renderFileList();
+}
+
+async function startAnalysis() {
+  if (!pendingFiles.length) { showUploadMsg('err', '분석할 PDF 파일을 먼저 추가하세요.'); return; }
+  document.getElementById('uploadMsg').className = 'msg';
+  lastAnalyzedList = [];
+  const total = pendingFiles.length;
+
+  for (let i = 0; i < total; i++) {
+    const file = pendingFiles[i];
+    document.getElementById('analyzingFile').textContent     = file.name;
+    document.getElementById('analyzingProgress').textContent = (i+1) + ' / ' + total + ' 처리 중';
+    setInvState('analyzing');
+    try {
+      const base64 = await fileToBase64(file);
+      const ctrl   = new AbortController();
+      const timer  = setTimeout(()=>ctrl.abort(), 120000);
+      const res = await fetch(API+'/api/analyze', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({pdf: base64, rowData: selectedRows[0]||null}),
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      const json = await res.json();
+      if (!res.ok || json.error) {
+        lastAnalyzedList.push({fileName: file.name, error: json.error || ('HTTP '+res.status)});
+      } else {
+        lastAnalyzedList.push({fileName: file.name, data: json});
+      }
+    } catch(e) {
+      const msg = e.name==='AbortError' ? '분석 시간 초과 (120초)'
+                : e instanceof TypeError ? '서버 연결 실패'
+                : e.message;
+      lastAnalyzedList.push({fileName: file.name, error: msg});
+    }
+  }
+
+  renderAllResults();
+}
+
+/* ---- 하위 호환: 단일 파일 drop (body 전체 drag 지원) ---- */
+async function handlePdf(file) {
+  addFiles([file]);
+  document.getElementById('analyzingFile').textContent = file.name+' ('+formatBytes(file.size)+')';
+  document.getElementById('uploadMsg').className = 'msg';
+  setInvState('analyzing');
+
+  try {
+    const base64 = await fileToBase64(file);
+    const ctrl   = new AbortController();
+    const timer  = setTimeout(()=>ctrl.abort(), 120000);
+
+    const res = await fetch(API+'/api/analyze', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({pdf: base64, rowData: selectedRow}),
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+
+    const json = await res.json();
+
+    if (!res.ok || json.error) {
+      setInvState('upload');
+      showUploadMsg('err',
+        '<b>분석 실패</b> (HTTP '+res.status+')<br>'+
+        escHtml(json.error||'')+(json.detail?'<br><code style="font-size:10px">'+escHtml(json.detail)+'</code>':''));
+      return;
+    }
+
+    document.getElementById('invFileName').textContent = file.name+' ('+formatBytes(file.size)+')';
+    renderResult(json);
+
+  } catch(e) {
+    setInvState('upload');
+    if (e.name==='AbortError') {
+      showUploadMsg('err','<b>분석 시간 초과 (120초)</b><br>PDF 파일 크기를 확인하거나 잠시 후 다시 시도하세요.');
+    } else if (e instanceof TypeError) {
+      showUploadMsg('err','<b>서버 연결 실패</b><br>run.bat 이 실행 중인지 확인하세요.');
+    } else {
+      showUploadMsg('err','오류: '+escHtml(e.message));
+    }
+  }
+}
+
+/* ============================================================
+   Result rendering
+   ============================================================ */
+const COST_CODES = {
+  '55111': {name:'M/F.O (HFO/VLSFO)', cls:'c55111'},
+  '55122': {name:'M/G.O (MGO/MDO)',   cls:'c55122'},
+  '55199': {name:'MISC (Barging/Fee)',cls:'c55199'},
+};
+
+/* ---- 비용코드 자동 매핑 ---- */
+const KMAP = {
+  '55111': ['hfo','vlsfo','ifo','mfo','fuel oil','heavy fuel','rmo','ulsfo','hsfo','lsfo'],
+  '55122': ['mgo','mdo','lsmgo','gas oil','distillate','dgo','gasoil'],
+  '55199': ['barging','barge','port due','surveyor','survey','minimum charge','service fee','attendance'],
+};
+function autoCode(desc) {
+  const d = (desc||'').toLowerCase();
+  for (const [code, kws] of Object.entries(KMAP)) {
+    if (kws.some(k => d.includes(k))) return code;
+  }
+  return 'XXXXX';
+}
+
+/* ---- HTML 빌더 (DOM 수정 없이 문자열 반환) ---- */
+function buildResultHtml(data) {
+  if (data.raw) {
+    return '<div style="padding:10px"><div class="inv-section-title"><i class="bi bi-code-square"></i> AI 응답 원문</div>'
+      + '<pre style="font-size:10px;white-space:pre-wrap;background:#f8f8f8;border:1px solid #ddd;padding:8px;border-radius:3px;max-height:400px;overflow:auto">'
+      + escHtml(data.raw) + '</pre></div>';
+  }
+
+  /* 합계금액 이상여부 */
+  const items       = data.items || [];
+  const statedTotal = parseFloat(data.TOTAL_AMOUNT) || 0;
+  const calcTotal   = items.reduce((s, it) => s + (parseFloat(it.AMOUNT) || 0), 0);
+  let totalStatusHtml = '';
+  if (statedTotal > 0) {
+    const diffPct = Math.abs(statedTotal - calcTotal) / statedTotal * 100;
+    totalStatusHtml = diffPct < 0.5
+      ? '<span style="background:#e8f5e8;color:#1a7a1a;border:1px solid #b0d8b0;border-radius:3px;padding:2px 8px;font-weight:700;font-size:11px">&#10003; 합계 정상 (OK)</span>'
+      : '<span style="background:#ffe8e8;color:#cc0000;border:1px solid #f0b0b0;border-radius:3px;padding:2px 8px;font-weight:700;font-size:11px">&#9888; 합계 불일치 (NG) &nbsp; 기재: '+fmtNum(statedTotal)+' / 계산: '+fmtNum(calcTotal)+'</span>';
+  }
+
+  /* 시스템 비교 (행 선택된 경우만) */
+  let cmpSection = '';
+  if (selectedRows.length > 0) {
+    const row = selectedRows[0];
+    const cmpRows = [
+      {label:'모선코드',  sys:row.VSLCD,    inv:data.VESSEL_NAME},
+      {label:'포트',      sys:row.PORTCD,   inv:data.PORT},
+      {label:'공급일',    sys:row.SUPPLYDT, inv:data.SUPPLY_DATE},
+      {label:'공급업체',  sys:row.VENDOR_NM, inv:data.SUPPLIER_NAME},
+    ];
+    let cmpHtml = '<table class="cmp-tbl"><thead><tr><th>항목</th><th>시스템 조회값</th><th>인보이스 추출값</th><th>비교</th></tr></thead><tbody>';
+    cmpRows.forEach(c => {
+      const s  = String(c.sys||'').trim();
+      const iv = String(c.inv||'').trim();
+      let status, icon;
+      if (!s||!iv)           { status='cmp-na'; icon='&mdash;'; }
+      else if (s.toUpperCase()===iv.toUpperCase()) { status='cmp-ok'; icon='&#10003; 일치'; }
+      else if (s.toUpperCase().includes(iv.toUpperCase().substring(0,5)) ||
+               iv.toUpperCase().includes(s.toUpperCase().substring(0,5)))
+                             { status='cmp-ok'; icon='&#8776; 유사'; }
+      else                   { status='cmp-ng'; icon='&#10007; 불일치'; }
+      cmpHtml += '<tr><td><b>'+escHtml(c.label)+'</b></td><td>'+escHtml(s||'-')+'</td>'
+               + '<td>'+escHtml(iv||'-')+'</td><td class="'+status+'">'+icon+'</td></tr>';
+    });
+    cmpHtml += '</tbody></table>';
+    cmpSection = '<div><div class="inv-section-title"><i class="bi bi-arrow-left-right"></i> 시스템 vs 인보이스 비교</div>'+cmpHtml+'</div>';
+  }
+
+  /* 기본 정보 */
+  const basicFields = [
+    ['INVOICE NO',    data.INVOICE_NO],
+    ['계약번호',       data.CONTRACT_NO],
+    ['공급회사명',     data.SUPPLIER_NAME],
+    ['공급받는회사명', data.RECEIVER_NAME],
+    ['모선명',         data.VESSEL_NAME],
+    ['IMO NO',        data.IMO_NO],
+    ['공급일',         data.SUPPLY_DATE],
+    ['지불일',         data.PAYMENT_DATE],
+    ['포트',           data.PORT],
+    ['통화',           data.CURRENCY],
+  ];
+  let infoHtml = '<div class="inv-grid2">';
+  basicFields.forEach(([lbl, val]) => {
+    infoHtml += '<div class="inv-field"><label>'+escHtml(lbl)+'</label>'
+              + '<div class="val">'+escHtml(String(val??''))+'</div></div>';
+  });
+  infoHtml += '</div>'
+    + '<div style="margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">'
+    + '<div class="inv-field" style="flex:0 0 auto"><label>합계금액 (기재)</label>'
+    + '<div class="val" style="font-weight:700;font-size:13px;color:#17468a">'
+    + escHtml(statedTotal ? fmtNum(statedTotal)+' '+(data.CURRENCY||'USD') : '-')
+    + '</div></div>'
+    + (totalStatusHtml ? '<div style="margin-top:14px">'+totalStatusHtml+'</div>' : '')
+    + '</div>';
+
+  /* 비용 항목 */
+  let itemsHtml;
+  if (!items.length) {
+    itemsHtml = '<div style="color:#888;font-size:11px;padding:6px">비용 항목이 없습니다.</div>';
+  } else {
+    itemsHtml = '<table class="items-tbl"><thead><tr>'
+      + '<th>No</th><th>비용코드</th><th>설명</th><th>수량</th><th>단위</th><th>단가(USD)</th><th>금액(USD)</th>'
+      + '</tr></thead><tbody>';
+    items.forEach((item, i) => {
+      const rawCode = item.COST_CODE;
+      const code    = (rawCode && COST_CODES[rawCode]) ? rawCode : autoCode(item.DESCRIPTION);
+      const cc      = COST_CODES[code] || {name: code==='XXXXX' ? '코드 미매핑' : (rawCode||'?'), cls:'cunk'};
+      const codeBg  = code==='XXXXX' ? 'background:#fff8e0;' : '';
+      itemsHtml += '<tr style="'+codeBg+'">'
+        + '<td style="text-align:center">'+(i+1)+'</td>'
+        + '<td style="text-align:center"><span class="cost-badge '+cc.cls+'">'+escHtml(code)+'</span>'
+        + '<br><span style="font-size:9px;color:#666">'+escHtml(cc.name)+'</span></td>'
+        + '<td>'+escHtml(String(item.DESCRIPTION||''))+'</td>'
+        + '<td style="text-align:right">'+fmtNum(item.QUANTITY)+'</td>'
+        + '<td style="text-align:center">'+escHtml(String(item.UNIT||'MT'))+'</td>'
+        + '<td style="text-align:right">'+fmtNum(item.UNIT_PRICE)+'</td>'
+        + '<td style="text-align:right;font-weight:700">'+fmtNum(item.AMOUNT)+'</td>'
+        + '</tr>';
+    });
+    itemsHtml += '<tr style="background:#e6ecf6;font-weight:700">'
+      + '<td colspan="6" style="text-align:right;padding:3px 8px">계산 합계</td>'
+      + '<td style="text-align:right;padding:3px 8px">'+fmtNum(calcTotal)+'</td>'
+      + '</tr></tbody></table>';
+  }
+
+  /* 은행 정보 */
+  const bankFields = [['은행명', data.BANK_NAME], ['계좌번호', data.ACCOUNT_NO], ['SWIFT CODE', data.SWIFT_CODE]];
+  let bankHtml = '<div class="inv-grid2">';
+  bankFields.forEach(([lbl, val]) => {
+    bankHtml += '<div class="inv-field"><label>'+escHtml(lbl)+'</label>'
+              + '<div class="val">'+escHtml(String(val??''))+'</div></div>';
+  });
+  bankHtml += '</div>';
+
+  return '<div class="inv-result">'
+    + cmpSection
+    + '<div><div class="inv-section-title"><i class="bi bi-file-earmark-text"></i> 인보이스 기본 정보</div>'+infoHtml+'</div>'
+    + '<div><div class="inv-section-title"><i class="bi bi-table"></i> 비용 항목</div>'+itemsHtml+'</div>'
+    + '<div><div class="inv-section-title"><i class="bi bi-bank"></i> 공급처 은행 정보</div>'+bankHtml+'</div>'
+    + '</div>';
+}
+
+/* ---- 단일 파일 결과 렌더링 ---- */
+function renderResult(data) {
+  lastAnalyzed = data;
+  document.getElementById('invResultContent').innerHTML = buildResultHtml(data);
+  setInvState('result');
+}
+
+/* ---- 다중 파일 결과 렌더링 (아코디언) ---- */
+function renderAllResults() {
+  const total = lastAnalyzedList.length;
+  const ngCnt = lastAnalyzedList.filter(r => r.error).length;
+
+  document.getElementById('invFileName').textContent =
+    total + '개 파일 분석 완료' + (ngCnt > 0 ? ' · 오류 ' + ngCnt + '건' : ' · 전체 성공');
+
+  let html = '';
+  lastAnalyzedList.forEach((item, idx) => {
+    const isOpen = idx === 0;
+    const hasErr = !!item.error;
+
+    /* 합계 이상여부 배지 */
+    let badge = '';
+    if (hasErr) {
+      badge = '<span class="res-ng-badge">오류</span>';
+    } else if (item.data && !item.data.raw) {
+      const st = parseFloat(item.data.TOTAL_AMOUNT) || 0;
+      const ct = (item.data.items||[]).reduce((s, it) => s + (parseFloat(it.AMOUNT)||0), 0);
+      const ok = st <= 0 || Math.abs(st - ct) / st * 100 < 0.5;
+      badge = ok
+        ? '<span class="res-ok-badge">합계 OK</span>'
+        : '<span class="res-ng-badge">합계 NG</span>';
+    }
+
+    html += '<div class="res-block">'
+      + '<div class="res-block-hdr" onclick="toggleResBlock(this)">'
+      + '<i class="bi bi-file-pdf-fill" style="color:#c00;flex-shrink:0"></i>'
+      + '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px">'
+      + escHtml(item.fileName) + '</span>'
+      + badge
+      + '<i class="bi ' + (isOpen ? 'bi-chevron-up' : 'bi-chevron-down') + ' toggle-icon"></i>'
+      + '</div>'
+      + '<div class="res-block-body ' + (isOpen ? 'open' : '') + '">'
+      + (hasErr
+          ? '<div style="padding:10px;color:#8b0000;background:#fff5f5;border-top:1px solid #f0c0c0">'
+            + '<i class="bi bi-exclamation-triangle-fill"></i> 분석 실패: ' + escHtml(item.error) + '</div>'
+          : buildResultHtml(item.data))
+      + '</div></div>';
+  });
+
+  document.getElementById('invResultContent').innerHTML =
+    html || '<div style="padding:16px;color:#888;text-align:center">분석 결과 없음</div>';
+  setInvState('result');
+}
+
+function toggleResBlock(hdr) {
+  const body   = hdr.nextElementSibling;
+  const icon   = hdr.querySelector('.toggle-icon');
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  icon.className = 'bi ' + (isOpen ? 'bi-chevron-down' : 'bi-chevron-up') + ' toggle-icon';
+}
+
+/* ============================================================
+   CSV export  (다중 파일 통합 출력)
+   ============================================================ */
+function exportCsv() {
+  /* lastAnalyzedList 우선, 없으면 단일 lastAnalyzed fallback */
+  const sources = lastAnalyzedList.filter(r => r.data && !r.error)
+    .map(r => ({fileName: r.fileName, data: r.data}));
+  if (!sources.length && lastAnalyzed) sources.push({fileName: '', data: lastAnalyzed});
+  if (!sources.length) { showUploadMsg('warn', '내보낼 분석 결과가 없습니다.'); return; }
+
+  const sysRow = selectedRows[0] || selectedRow || {};
+  const headers = [
+    'No','파일명','INVOICE NO','계약번호','공급회사명','공급받는회사명',
+    '모선명','IMO NO','지불일','공급일','비용코드','설명',
+    '수량','단위','단가(USD)','금액(USD)','공급처 은행명','공급처 계좌번호',
+    '[시스템] 서비스코드','[시스템] 모선코드','[시스템] 항차','[시스템] 포트','[시스템] 공급일'
+  ];
+
+  let allRows = []; let no = 1;
+  sources.forEach(src => {
+    const d = src.data;
+    const items = (d.items && d.items.length) ? d.items : [{}];
+    items.forEach(item => {
+      allRows.push({
+        'No': no++,
+        '파일명':           src.fileName,
+        'INVOICE NO':       d.INVOICE_NO||'',
+        '계약번호':          d.CONTRACT_NO||'',
+        '공급회사명':        d.SUPPLIER_NAME||'',
+        '공급받는회사명':    d.RECEIVER_NAME||'',
+        '모선명':            d.VESSEL_NAME||'',
+        'IMO NO':           d.IMO_NO||'',
+        '지불일':            d.PAYMENT_DATE||'',
+        '공급일':            d.SUPPLY_DATE||'',
+        '비용코드':          item.COST_CODE||'',
+        '설명':              item.DESCRIPTION||'',
+        '수량':              item.QUANTITY??'',
+        '단위':              item.UNIT||'',
+        '단가(USD)':         item.UNIT_PRICE??'',
+        '금액(USD)':         item.AMOUNT??'',
+        '공급처 은행명':     d.BANK_NAME||'',
+        '공급처 계좌번호':   d.ACCOUNT_NO||'',
+        '[시스템] 서비스코드': sysRow.SVC||'',
+        '[시스템] 모선코드':   sysRow.VSLCD||'',
+        '[시스템] 항차':       sysRow.VYGB||'',
+        '[시스템] 포트':       sysRow.PORTCD||'',
+        '[시스템] 공급일':     sysRow.SUPPLYDT||'',
+      });
+    });
+  });
+
+  const csv = '﻿' + headers.join(',') + '\n'
+    + allRows.map(r => headers.map(h => '"'+String(r[h]).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = 'BunkerInvoice_' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ============================================================
+   Keyboard shortcuts
+   ============================================================ */
+document.addEventListener('keydown', e=>{
+  if (e.key==='Enter' && ['INPUT','SELECT'].includes(e.target.tagName)
+      && !['popPword','popCompcd'].includes(e.target.id)) {
+    doSearch();
+  }
+});
+
+/* ============================================================
+   Heartbeat — 3분마다 /api/ping 으로 서버·연결 상태 유지
+   - 브라우저↔서버 연결을 주기적으로 갱신해 idle 끊김 방지
+   - 헤더에 ● 초록(정상) / ● 빨강(끊김) 실시간 표시
+   ============================================================ */
+const HEARTBEAT_MS = 3 * 60 * 1000;   // 3분
+let _hbOk = null;                      // 이전 ping 결과 (null=초기)
+
+async function heartbeat() {
+  const dot = document.getElementById('srvDot');
+  const txt = document.getElementById('srvTxt');
+  try {
+    const res = await fetch(API + '/api/ping', { cache: 'no-store' });
+    const ok  = res.ok;
+    if (_hbOk !== ok) {                // 상태가 바뀔 때만 UI 갱신
+      _hbOk = ok;
+      dot.style.background = ok ? '#4cde80' : '#ff4444';
+      txt.textContent       = ok ? '서버 연결됨' : '서버 응답 없음';
+      if (!ok) showMsg('warn', '<b>서버 응답 없음</b> — run.bat 창을 확인하거나 재시작하세요.');
+    }
+    if (ok && _hbOk) { dot.style.background = '#4cde80'; }
+  } catch {
+    if (_hbOk !== false) {
+      _hbOk = false;
+      dot.style.background = '#ff4444';
+      txt.textContent      = '서버 끊김';
+      showMsg('warn', '<b>서버 연결 끊김</b> — run.bat 창을 확인하거나 재시작 후 F5 를 누르세요.');
+    }
+  }
+}
+
+// 페이지 로드 즉시 + 이후 3분 간격 실행
+heartbeat();
+setInterval(heartbeat, HEARTBEAT_MS);
+
+/* ============================================================
+   Init - Config 로드 및 헤더 표시
+   ============================================================ */
+window.addEventListener('DOMContentLoaded', async () => {
+  initGrid([], null);
+  updateRowBadge();   // 초기 배지 상태 (행 미선택)
+
+  // body 전체 드래그 드롭 — 여러 PDF 동시 드롭 가능
+  document.body.addEventListener('dragover', e => { e.preventDefault(); });
+  document.body.addEventListener('drop', e => {
+    e.preventDefault();
+    const files = [...e.dataTransfer.files];
+    if (!files.length) return;
+    // result 상태이면 초기화 후 업로드 화면으로
+    if (document.getElementById('stateResult').classList.contains('active')) reAnalyze();
+    else setInvState('upload');
+    addFiles(files);   // PDF 필터링 + 중복 제거 + 목록 렌더링
+  });
+
+  // file:// 직접 오픈 경고
+  if (window.location.protocol === 'file:') {
+    showMsg('err','<b>잘못된 접속 방법</b><br>이 파일을 직접 열면 동작하지 않습니다.<br>'
+      +'<b>run.bat</b> 을 실행한 후 브라우저 주소창에 <b>http://localhost:5000</b> 을 입력하세요.');
+    return;
+  }
+
+  // 서버 config 로드 (PKG·PROC 이름 헤더에 표시)
+  try {
+    const r = await fetch(API+'/api/config', { cache:'no-store' });
+    if (r.ok) {
+      const cfg = await r.json();
+      const sub = document.getElementById('hdrSub');
+      if (sub && cfg.pkg && cfg.proc) sub.textContent = cfg.pkg + ' · ' + cfg.proc;
+    }
+  } catch(e) {
+    document.getElementById('hdrSub').textContent = '서버 미연결';
+    // 연결 오류 표시는 heartbeat() 가 담당
+  }
+});
+
+/* ============================================================
+   거래처 체크박스 선택 차단
+   — capture phase에서 Tabulator보다 먼저 가로채 클릭 자체를 막음
+   ============================================================ */
+document.addEventListener('click', function(e) {
+  /* 클릭이 Tabulator 셀 내부에서 일어났고, 그 셀에 체크박스가 있는 경우만 처리 */
+  if (!e.target || !e.target.closest) return;
+  var cell = e.target.closest('.tabulator-cell');
+  if (!cell) return;
+  var chk = cell.querySelector('input[type="checkbox"]');
+  if (!chk) return;                    // 체크박스 컬럼이 아니면 무시
+
+  var rowEl = cell.closest('.tabulator-row');
+  if (!rowEl) return;
+  if (!_selVendor) return;             // 첫 선택은 제한 없음
+  if (!tbl) return;
+
+  var tblRow = tbl.getRows().find(function(r) { return r.getElement() === rowEl; });
+  if (!tblRow) return;
+
+  var d   = tblRow.getData();
+  var v   = d.VENDOR_CD || d.VENDOR_NM || '';
+  var vNm = d.VENDOR_NM || d.VENDOR_CD || '';
+
+  if (v && v !== _selVendor) {
+    /* 1차: 이벤트를 Tabulator에 전달하지 않고 완전 차단 */
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    /* 2차 방어: 만에 하나 체크됐다면 강제 해제 */
+    setTimeout(function() {
+      chk.checked = false;
+      if (tblRow.isSelected && tblRow.isSelected()) tblRow.deselect();
+    }, 0);
+    showVendorError(vNm || v, _selVendorNm || _selVendor);
+  }
+}, true /* capture phase — Tabulator보다 먼저 실행 */);
+
+/* ============================================================
+   Splitter — 좌우 패널 드래그 리사이즈
+   ============================================================ */
+(function() {
+  const splitter  = document.getElementById('splitter');
+  const leftPane  = document.getElementById('leftPane');
+  const container = document.getElementById('mainContent');
+  if (!splitter || !leftPane || !container) return;
+
+  let dragging  = false;
+  let startX    = 0;
+  let startW    = 0;
+
+  splitter.addEventListener('mousedown', function(e) {
+    dragging = true;
+    startX   = e.clientX;
+    startW   = leftPane.offsetWidth;
+    splitter.classList.add('dragging');
+    document.body.style.cursor     = 'col-resize';
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', function(e) {
+    if (!dragging) return;
+    const delta      = e.clientX - startX;
+    const ctnW       = container.offsetWidth;
+    const MIN_LEFT   = 220;          // 왼쪽 최소 너비
+    const MIN_RIGHT  = 240;          // 오른쪽 최소 너비 (splitter 9px 포함)
+    const maxLeft    = ctnW - MIN_RIGHT - 9;
+    const newW       = Math.max(MIN_LEFT, Math.min(maxLeft, startW + delta));
+    leftPane.style.width = newW + 'px';
+    leftPane.style.flex  = '0 0 auto';
+  });
+
+  document.addEventListener('mouseup', function() {
+    if (!dragging) return;
+    dragging = false;
+    splitter.classList.remove('dragging');
+    document.body.style.cursor     = '';
+    document.body.style.userSelect = '';
+    // Tabulator 레이아웃 갱신
+    if (tbl) tbl.redraw();
+  });
+})();
+</script>
+</body>
+</html>
